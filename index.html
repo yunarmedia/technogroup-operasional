@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MULTI-TENANT OPERASIONAL APP</title>
+    
+    <!-- === PWA SETTINGS === -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    <link rel="apple-touch-icon" href="techno.png">
+    
+    <!-- Google Fonts: Montserrat (Premium/Racing) & Poppins (Modern/Clean) -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- SheetJS Library untuk Ekspor Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- FIREBASE SDK (HANYA APP & FIRESTORE) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        /* === COLOR PALETTE & RACING NEON VARIABLES === */
+        :root {
+            --pure-black: #000000;
+            --carbon-grey: #0a0a0a;
+            --dark-panel: rgba(10, 10, 10, 0.55);
+            --flame-red: #E60000;
+            --flame-orange: #FF3300;
+            --text-light: #F5F5F5;
+            --text-muted: #A0A0A0;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --success-green: #00FF88;
+            --warning-yellow: #FFC107;
+            --glass-blur: blur(16px);
+            --neon-glow: 0 0 10px rgba(230, 0, 0, 0.6), 0 0 20px rgba(230, 0, 0, 0.4);
+            --neon-glow-strong: 0 0 15px rgba(255, 51, 0, 0.8), 0 0 30px rgba(230, 0, 0, 0.6), 0 0 45px rgba(230, 0, 0, 0.4);
+            
+            --checkered-pattern: repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%, rgba(255,255,255,0.05)),
+                                 repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%, rgba(255,255,255,0.05));
+        }
+
+        /* === GLOBAL STYLES === */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--pure-black);
+            color: var(--text-light);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px; 
+        }
+
+        h1, h2, h3, h4, h5, h6 { font-family: 'Montserrat', sans-serif; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--pure-black); }
+        ::-webkit-scrollbar-thumb { background: var(--flame-red); border-radius: 0px; box-shadow: var(--neon-glow); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--flame-orange); }
+
+        /* === MOBILE HEADER & OVERLAY === */
+        .mobile-header {
+            display: none; justify-content: space-between; align-items: center; padding: 0 20px;
+            height: 70px; background: rgba(0, 0, 0, 0.8); border-bottom: 1px solid var(--flame-red);
+            box-shadow: 0 4px 20px rgba(230, 0, 0, 0.4); z-index: 99; flex-shrink: 0; width: 100%;
+            backdrop-filter: var(--glass-blur);
+        }
+        .mobile-logo-img { height: 40px; filter: drop-shadow(0 0 10px rgba(230,0,0,0.8)); }
+        .hamburger-btn { background: transparent; border: none; color: white; font-size: 28px; cursor: pointer; transition: 0.3s; text-shadow: var(--neon-glow); }
+        .hamburger-btn:hover { color: var(--flame-red); }
+        .sidebar-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 98;
+        }
+
+        /* === SIDEBAR NAVIGATION === */
+        .sidebar {
+            width: 280px; background: rgba(10, 10, 10, 0.7); backdrop-filter: var(--glass-blur);
+            border-right: 1px solid rgba(230, 0, 0, 0.3); display: flex; flex-direction: column;
+            padding: 0; z-index: 100; box-shadow: 10px 0 30px rgba(0,0,0,0.9);
+            position: relative; flex-shrink: 0; height: 100%; overflow-y: auto;
+        }
+        .sidebar::before {
+            content: ''; width: 100%; height: 10px; display: block;
+            background-image: var(--checkered-pattern); background-position: 0 0, 10px 10px; background-size: 20px 20px;
+            box-shadow: 0 5px 15px rgba(230,0,0,0.5);
+        }
+
+        .logo-container { padding: 30px 25px 25px 25px; text-align: center; border-bottom: 1px solid var(--border-color); margin-bottom: 15px; }
+        
+        .logo-img { max-width: 100%; height: auto; margin-bottom: 10px; filter: drop-shadow(0 0 15px rgba(230, 0, 0, 0.8)); animation: pulse-neon 2s infinite alternate; }
+        @keyframes pulse-neon {
+            0% { filter: drop-shadow(0 0 10px rgba(230, 0, 0, 0.5)); }
+            100% { filter: drop-shadow(0 0 25px rgba(255, 51, 0, 0.9)); }
+        }
+        
+        .company-switcher { 
+            width: 100%; padding: 12px; background: rgba(0,0,0,0.6); border: 1px solid var(--flame-red); 
+            color: white; border-radius: 4px; font-family: 'Montserrat', sans-serif; font-size: 14px; 
+            font-weight: 700; cursor: pointer; outline: none; margin-top: 15px; letter-spacing: 1px;
+            transition: all 0.3s; text-transform: uppercase; box-shadow: inset 0 0 15px rgba(230,0,0,0.2), var(--neon-glow);
+        }
+        .company-switcher:focus { border-color: var(--flame-orange); box-shadow: inset 0 0 20px rgba(230,0,0,0.4), var(--neon-glow-strong); }
+        .company-switcher option { background: var(--carbon-grey); color: white; text-shadow: none; }
+
+        .nav-link {
+            padding: 18px 30px; color: var(--text-muted); text-decoration: none; font-size: 14px;
+            font-weight: 500; transition: all 0.3s ease; cursor: pointer;
+            display: flex; align-items: center; border-left: 4px solid transparent; letter-spacing: 1px;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: linear-gradient(90deg, rgba(230, 0, 0, 0.2) 0%, transparent 100%); 
+            color: white; border-left: 4px solid var(--flame-red); font-weight: 600;
+            text-shadow: 0 0 10px rgba(255,255,255,0.8), var(--neon-glow);
+        }
+
+        .nav-icon {
+            width: 20px; height: 20px; margin-right: 15px; object-fit: contain; transition: all 0.3s ease;
+            filter: grayscale(100%) brightness(0.8);
+        }
+        .nav-link:hover .nav-icon, .nav-link.active .nav-icon {
+            filter: grayscale(0%) brightness(1) drop-shadow(0 0 8px rgba(255, 255, 255, 0.6)); transform: scale(1.15);
+        }
+
+        /* === MAIN CONTENT === */
+        .main-content {
+            flex: 1; padding: 40px 50px; overflow-y: auto; position: relative;
+            background: radial-gradient(circle at top left, rgba(230, 0, 0, 0.1), transparent 50%);
+        }
+        .page-section { display: none; animation: fadeIn 0.4s ease forwards; opacity: 0; }
+        .page-section.active { display: block; }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .section-header {
+            font-size: 28px; font-weight: 800; margin-bottom: 35px; color: white; 
+            text-transform: uppercase; letter-spacing: 2px; position: relative; display: inline-block;
+            text-shadow: 0 0 15px rgba(255,255,255,0.3), var(--neon-glow);
+        }
+        .section-header::after {
+            content: ''; position: absolute; left: 0; bottom: -8px; height: 4px; width: 60%;
+            background: linear-gradient(90deg, var(--flame-red), var(--flame-orange));
+            transform: skewX(-30deg); box-shadow: var(--neon-glow);
+        }
+
+        /* === CARDS & PANELS === */
+        .card {
+            background: var(--dark-panel); border: 1px solid rgba(230, 0, 0, 0.2); border-radius: 12px;
+            padding: 35px; margin-bottom: 30px; backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(230, 0, 0, 0.05); 
+            position: relative; overflow: hidden; transition: all 0.3s ease;
+        }
+        .card:hover { 
+            border-color: rgba(230, 0, 0, 0.6); 
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), inset 0 0 30px rgba(230, 0, 0, 0.15), var(--neon-glow); 
+        }
+        .card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, var(--flame-red), transparent); box-shadow: var(--neon-glow);
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .flex-row { display: flex; gap: 15px; align-items: center; }
+
+        /* === TABLES === */
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 600px; }
+        th, td { padding: 18px 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { font-size: 13px; color: var(--flame-red); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; border-bottom: 2px solid rgba(230,0,0,0.3); text-shadow: 0 0 5px rgba(230,0,0,0.5); }
+        tr { transition: background 0.2s ease; }
+        tr:hover { background-color: rgba(230, 0, 0, 0.1); }
+        td { font-size: 14px; font-weight: 400; }
+        td img { width: 45px; height: 45px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border-color); transition: transform 0.3s; }
+        td img:hover { transform: scale(2); z-index: 10; position: relative; border-color: var(--flame-red); box-shadow: var(--neon-glow-strong); }
+        
+        .badge-warning {
+            background-color: rgba(230, 0, 0, 0.2); color: white; padding: 6px 12px; border-radius: 2px; font-size: 11px; font-weight: 700;
+            border: 1px solid var(--flame-red); text-transform: uppercase; letter-spacing: 1px; box-shadow: var(--neon-glow); text-shadow: 0 0 5px rgba(255,255,255,0.8);
+        }
+
+        /* === FORMS & BUTTONS === */
+        .form-group { margin-bottom: 22px; width: 100%; }
+        .form-group label { display: block; margin-bottom: 10px; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; font-family: 'Montserrat', sans-serif; }
+        .form-control {
+            width: 100%; padding: 15px; background-color: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255,255,255,0.2);
+            color: white; border-radius: 4px; font-family: 'Poppins', sans-serif; font-size: 14px; transition: all 0.3s ease;
+        }
+        .form-control:focus { outline: none; border-color: var(--flame-red); background-color: rgba(0,0,0,0.9); box-shadow: var(--neon-glow); }
+        
+        .search-bar {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="%23A0A0A0" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>');
+            background-position: 15px center; background-repeat: no-repeat; padding-left: 45px; margin-bottom: 25px;
+        }
+        
+        .btn {
+            background: linear-gradient(90deg, var(--flame-red), var(--flame-orange)); color: white; border: none;
+            padding: 15px 25px; font-family: 'Montserrat', sans-serif; font-size: 14px; font-weight: 700;
+            border-radius: 2px; cursor: pointer; transition: all 0.3s ease; text-transform: uppercase;
+            letter-spacing: 1.5px; position: relative; overflow: hidden; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%);
+            box-shadow: 0 4px 15px rgba(230,0,0,0.4);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: var(--neon-glow-strong); filter: brightness(1.2); }
+        
+        .btn-outline { background: rgba(0,0,0,0.5); border: 1px solid var(--text-muted); color: var(--text-light); clip-path: none; border-radius: 4px; }
+        .btn-outline:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-2px); border-color: white; box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+        
+        .btn-success { background: var(--success-green); color: black; clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%); border: none; box-shadow: 0 0 10px rgba(0,255,136,0.4); }
+        .btn-success:hover { box-shadow: 0 0 25px rgba(0, 255, 136, 0.8); background: #00FF88; }
+        
+        .btn-sm { padding: 8px 15px; font-size: 11px; clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%); }
+        .btn-danger { background: transparent; border: 1px solid var(--flame-red); color: var(--flame-red); clip-path: none; border-radius: 4px; box-shadow: var(--neon-glow); }
+        .btn-danger:hover { background: var(--flame-red); color: white; box-shadow: var(--neon-glow-strong); text-shadow: 0 0 5px white; }
+        
+        .btn-edit { background: transparent; border: 1px solid var(--warning-yellow); color: var(--warning-yellow); clip-path: none; border-radius: 4px; box-shadow: 0 0 10px rgba(255,193,7,0.4); }
+        .btn-edit:hover { background: var(--warning-yellow); color: black; box-shadow: 0 0 20px rgba(255,193,7,0.8); }
+
+        .btn-password-top {
+            position: absolute; top: 25px; right: 25px; background: rgba(0, 0, 0, 0.8); border: 1px solid rgba(255,255,255,0.2); 
+            color: var(--text-light); border-radius: 4px; padding: 10px 18px; cursor: pointer; display: flex; 
+            align-items: center; gap: 8px; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 600;
+            transition: all 0.3s ease; z-index: 20; text-transform: uppercase; letter-spacing: 1px; backdrop-filter: var(--glass-blur);
+        }
+        .btn-password-top:hover { border-color: var(--flame-red); color: white; background: rgba(230, 0, 0, 0.2); box-shadow: var(--neon-glow); }
+
+        /* === ATTENDANCE WIDGETS === */
+        .time-display { 
+            font-family: 'Montserrat', sans-serif; font-size: 54px; font-weight: 800; color: white; 
+            text-align: center; margin-bottom: 25px; letter-spacing: 4px; text-shadow: 0 0 20px rgba(255, 255, 255, 0.5), var(--neon-glow);
+        }
+        .camera-container { 
+            width: 100%; border: 2px solid rgba(230,0,0,0.5); border-radius: 4px; overflow: hidden; 
+            background-color: #000; margin-bottom: 25px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 30px rgba(230,0,0,0.3); 
+        }
+        #camera-stream { width: 100%; height: auto; display: block; transform: scaleX(-1); }
+        #photo-result { width: 100%; display: none; transform: scaleX(-1); }
+        .status-box { 
+            padding: 15px; border-radius: 4px; font-size: 13px; margin-bottom: 25px; display: none; 
+            background: rgba(0, 230, 118, 0.1); border-left: 4px solid var(--success-green); color: var(--success-green); 
+            font-family: 'Montserrat', sans-serif; font-weight: 600; letter-spacing: 1px; box-shadow: 0 0 15px rgba(0,255,136,0.3);
+        }
+        
+        .maps-link { 
+            display: inline-block; color: white; text-decoration: none; font-weight: 500; 
+            border: 1px solid rgba(255, 255, 255, 0.2); padding: 5px 10px; border-radius: 4px; 
+            background: rgba(255, 255, 255, 0.05); transition: all 0.3s; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .maps-link:hover { background: white; color: black; border-color: white; box-shadow: 0 0 15px rgba(255,255,255,0.6); }
+
+        /* === RESPONSIVE MEDIA QUERIES === */
+        @media (max-width: 992px) {
+            .sidebar { width: 240px; }
+            .main-content { padding: 30px; }
+            .nav-link { padding: 15px 20px; font-size: 13px; }
+            .section-header { font-size: 24px; }
+            .time-display { font-size: 42px; }
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .mobile-header { display: flex; }
+            .sidebar {
+                position: fixed; top: 0; left: -100%; width: 280px; height: 100vh;
+                transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 100;
+            }
+            .sidebar.open { left: 0; }
+            .sidebar-overlay.active { display: block; }
+            .main-content { padding: 25px 20px; overflow-y: auto; flex: 1; }
+            .section-header { font-size: 22px; margin-bottom: 25px; }
+            .grid-2 { grid-template-columns: 1fr; gap: 20px; }
+            .flex-row { flex-direction: column; align-items: stretch; gap: 15px; }
+            .card { padding: 25px 20px; margin-bottom: 20px; }
+            .form-control { padding: 14px; font-size: 13px; }
+            .btn { width: 100%; text-align: center; }
+            #attendance-view { padding-top: 60px; }
+            .btn-password-top { top: 20px; right: 20px; padding: 8px 12px; font-size: 10px; }
+            .time-display { font-size: 36px; margin-bottom: 20px; }
+        }
+
+        /* === PWA LOCK SCREEN (TRIAL 24 JAM + REMOTE RESET) === */
+        #trial-lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,5,5,0.98);
+            backdrop-filter: blur(20px); z-index: 99999; display: none; flex-direction: column;
+            justify-content: center; align-items: center; color: white; text-align: center; padding: 25px;
+        }
+
+        .trial-title {
+            font-family: 'Montserrat', sans-serif; 
+            font-size: clamp(26px, 7vw, 42px); 
+            font-weight: 800; 
+            color: var(--flame-red); 
+            text-shadow: var(--neon-glow-strong); 
+            margin-bottom: 20px; 
+            letter-spacing: 2px; 
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+
+        .trial-desc {
+            font-family: 'Poppins', sans-serif; 
+            font-size: clamp(14px, 4vw, 16px); 
+            color: var(--text-muted); 
+            margin-bottom: 40px; 
+            max-width: 550px; 
+            line-height: 1.6;
+            padding: 0 10px;
+        }
+
+        .btn-developer {
+            border-color: var(--success-green); 
+            color: var(--success-green); 
+            box-shadow: 0 0 15px rgba(0,255,136,0.2);
+        }
+
+        .btn-developer:hover {
+            background: rgba(0, 255, 136, 0.1); 
+            box-shadow: 0 0 25px rgba(0,255,136,0.5);
+        }
+
+        /* Animasi Signature Developer */
+        .developer-signature {
+            margin-top: 60px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: signatureReveal 2s cubic-bezier(0.2, 1, 0.3, 1) forwards 1.5s;
+        }
+        .developer-signature span {
+            color: var(--flame-red);
+            font-weight: 700;
+            text-shadow: var(--neon-glow);
+        }
+        @keyframes signatureReveal {
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LAYAR KUNCI UJI COBA (TRIAL) 24 JAM -->
+    <div id="trial-lock-screen">
+        <h1 class="trial-title">WAKTU UJI COBA HABIS</h1>
+        
+        <p class="trial-desc">Uji coba 24 jam anda sudah selesai, silahkan hubungi developer untuk akses penuh.</p>
+        
+        <!-- Tombol WhatsApp Developer -->
+        <button class="btn btn-outline btn-developer" onclick="window.open('https://wa.me/6283842590642', '_blank')">HUBUNGI DEVELOPER</button>
+        
+        <!-- Signature Developer -->
+        <div class="developer-signature">made by <span>yunarmedia</span></div>
+    </div>
+
+    <!-- MOBILE HEADER -->
+    <div class="mobile-header">
+        <img src="techno app logo.png" alt="TECHNO GROUP" class="mobile-logo-img">
+        <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+    </div>
+    
+    <!-- OVERLAY HP -->
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <div class="sidebar">
+        <!-- CHECKERED ACCENT -->
+        <div class="logo-container">
+            <img src="techno app logo.png" alt="TECHNO GROUP Logo" class="logo-img">
+            <select class="company-switcher" id="company-selector" onchange="switchCompany(this.value)">
+                <option value="techno">TECHNO OTO PART</option>
+                <option value="markas">MARKAS COMPANY</option>
+            </select>
+        </div>
+        
+        <!-- NAV LINKS DENGAN IKON GAMBAR (Tanpa Nomor) -->
+        <a class="nav-link active" onclick="showSection('absensi', this)">
+            <img src="absensi.png" class="nav-icon" alt=""> Portal Absensi
+        </a>
+        <a class="nav-link" onclick="showSection('stok', this)">
+            <img src="stok.png" class="nav-icon" alt=""> Data Stok Barang
+        </a>
+        <a class="nav-link" onclick="showSection('inout', this)">
+            <img src="transaksi.png" class="nav-icon" alt=""> Transaksi In/Out
+        </a>
+        <a class="nav-link" onclick="showSection('opname', this)">
+            <img src="audit.png" class="nav-icon" alt=""> Audit Opname
+        </a>
+        <a class="nav-link" onclick="showSection('owner', this)">
+            <img src="owner.png" class="nav-icon" alt=""> Portal Eksekutif
+        </a>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        
+        <!-- 1. PORTAL ABSENSI -->
+        <div id="absensi" class="page-section active">
+            <h2 class="section-header">Portal Absensi</h2>
+            
+            <div class="card" id="login-view" style="max-width: 420px; margin: 20px auto;">
+                <h3 style="text-align: center; margin-bottom: 30px; font-weight: 700; color: white; letter-spacing: 2px; text-shadow: var(--neon-glow);">AUTHENTICATION</h3>
+                <div class="form-group">
+                    <label>ID Karyawan</label>
+                    <input type="text" id="login-id" class="form-control" placeholder="Scan or Type ID (e.g. EMP-01)">
+                </div>
+                <div class="form-group">
+                    <label>Security Key</label>
+                    <input type="password" id="login-pass" class="form-control" placeholder="Enter Password">
+                </div>
+                <div style="margin-top: 30px;">
+                    <button class="btn" id="btn-login" style="width: 100%;" onclick="prosesLogin()">INITIALIZE LOGIN</button>
+                </div>
+            </div>
+
+            <div class="card" id="attendance-view" style="max-width: 550px; margin: 0 auto; display: none; position: relative;">
+                
+                <button class="btn-password-top" onclick="ubahPassword()">
+                    <span>🔒</span> Update Key
+                </button>
+
+                <div class="time-display" id="clock">00:00:00</div>
+                <h3 id="welcome-msg" style="text-align:center; margin-bottom: 25px; color: var(--text-light); font-weight: 600; font-size: 16px; text-shadow: 0 0 10px rgba(255,255,255,0.4);"></h3>
+                <div id="status-message" class="status-box"></div>
+                
+                <div class="camera-container">
+                    <video id="camera-stream" autoplay playsinline></video>
+                    <canvas id="photo-canvas" style="display: none;"></canvas>
+                    <img id="photo-result" alt="Captured Target">
+                </div>
+                <div class="form-group">
+                    <label>GPS Coordinates</label>
+                    <input type="text" id="gps-status" class="form-control" value="Scanning satellites..." readonly style="color: var(--text-muted); font-family: monospace;">
+                </div>
+                <div class="flex-row" style="margin-top: 30px;" id="action-buttons">
+                    <button class="btn" id="btn-absen" style="flex: 1;" onclick="rekamAbsensi()">RECORD ENTRY</button>
+                    <button class="btn btn-outline" style="flex: 1;" onclick="logout()">LOGOUT</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. PORTAL DATA STOK BARANG -->
+        <div id="stok" class="page-section">
+            <h2 class="section-header">Database Stok</h2>
+            <div class="card">
+                <input type="text" class="form-control search-bar" placeholder="Search Inventory..." onkeyup="searchTable('table-stok', this.value)">
+                
+                <div class="flex-row" style="margin-bottom: 30px;">
+                    <input type="text" id="stok-kode" class="form-control" placeholder="Code">
+                    <input type="text" id="stok-nama" class="form-control" placeholder="Item Name">
+                    <input type="number" id="stok-harga" class="form-control" placeholder="Price">
+                    <input type="number" id="stok-qty" class="form-control" placeholder="Qty">
+                    <button class="btn" onclick="tambahBarang()">ADD ITEM</button>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="table-stok">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-stok"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. DATA IN & OUT -->
+        <div id="inout" class="page-section">
+            <h2 class="section-header">Transactions</h2>
+            
+            <div class="card">
+                <h3 style="margin-bottom: 25px; font-family: 'Montserrat'; font-size: 16px; letter-spacing: 1px; color:white; text-shadow:var(--neon-glow);">NEW TRANSACTION RECORD</h3>
+                <div class="flex-row">
+                    <select id="trans-jenis" class="form-control">
+                        <option value="IN">INBOUND (IN)</option>
+                        <option value="OUT">OUTBOUND (OUT)</option>
+                    </select>
+                    <input type="text" id="trans-kode" class="form-control" placeholder="Item Code">
+                    <input type="number" id="trans-qty" class="form-control" placeholder="Qty">
+                    <input type="number" id="trans-harga" class="form-control" placeholder="Unit Price">
+                    <button class="btn" onclick="tambahTransaksi()">SUBMIT</button>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card" style="margin-bottom: 0;">
+                    <h3 style="margin-bottom: 20px; font-size: 14px; font-family: 'Montserrat'; letter-spacing:1px; border-left: 3px solid var(--success-green); padding-left: 10px;">INBOUND HISTORY</h3>
+                    <input type="text" class="form-control search-bar" placeholder="Search Inbound..." onkeyup="searchTable('table-in', this.value)">
+                    <div class="table-responsive">
+                        <table id="table-in">
+                            <thead>
+                                <tr><th>Time</th><th>Code</th><th>Price</th><th>Qty</th></tr>
+                            </thead>
+                            <tbody id="tbody-in"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom: 0;">
+                    <h3 style="margin-bottom: 20px; font-size: 14px; font-family: 'Montserrat'; letter-spacing:1px; border-left: 3px solid var(--flame-red); padding-left: 10px;">OUTBOUND HISTORY</h3>
+                    <input type="text" class="form-control search-bar" placeholder="Search Outbound..." onkeyup="searchTable('table-out', this.value)">
+                    <div class="table-responsive">
+                        <table id="table-out">
+                            <thead>
+                                <tr><th>Time</th><th>Code</th><th>Price</th><th>Qty</th></tr>
+                            </thead>
+                            <tbody id="tbody-out"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. STOK OPNAME -->
+        <div id="opname" class="page-section">
+            <h2 class="section-header">System Audit</h2>
+            <div class="card">
+                <p style="color: var(--text-muted); margin-bottom: 25px; font-size: 13px;">Modify physical counts to automatically calculate variance. Click SYNC to enforce updates.</p>
+                <input type="text" class="form-control search-bar" placeholder="Filter Items..." onkeyup="searchTable('table-opname', this.value)">
+                
+                <div class="table-responsive">
+                    <table id="table-opname">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Sys. Stock</th>
+                                <th>Physical</th>
+                                <th>Variance</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-opname"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. PORTAL OWNER -->
+        <div id="owner" class="page-section">
+            <h2 class="section-header">Executive Panel</h2>
+            
+            <div class="card" style="margin-bottom: 30px;">
+                <div class="flex-row" style="justify-content: space-between; margin-bottom: 25px;">
+                    <h3 style="font-family: 'Montserrat'; font-size: 16px; margin:0; letter-spacing: 1px; color:white; text-shadow: var(--neon-glow);">ATTENDANCE LOGS</h3>
+                    <button class="btn btn-success" style="padding: 10px 20px; font-size: 12px; clip-path: none; border-radius: 4px;" onclick="eksporExcel('table-data-absensi', 'Laporan_Absensi')">EXPORT .XLSX</button>
+                </div>
+                <input type="text" class="form-control search-bar" placeholder="Search Logs..." onkeyup="searchTable('table-data-absensi', this.value)">
+                <div class="table-responsive">
+                    <table id="table-data-absensi">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>GPS Location</th>
+                                <th>Snapshot</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-absensi"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h3 style="margin-bottom: 25px; font-family: 'Montserrat'; font-size: 14px; letter-spacing: 1px; color:white; text-shadow:var(--neon-glow);">PERSONNEL REGISTRATION</h3>
+                    <input type="hidden" id="emp-doc-id">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="emp-nama" class="form-control" placeholder="Employee Name">
+                    </div>
+                    <div class="form-group">
+                        <label>ID & Security Key</label>
+                        <div class="flex-row">
+                            <input type="text" id="emp-id" class="form-control" placeholder="ID (e.g. EMP-01)">
+                            <input type="text" id="emp-pass" class="form-control" placeholder="Default Password">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Base Salary & Shift</label>
+                        <div class="flex-row">
+                            <input type="number" id="emp-gaji" class="form-control" placeholder="Rp Salary">
+                            <input type="time" id="emp-jam" class="form-control" value="08:00">
+                        </div>
+                    </div>
+                    <div class="flex-row" style="margin-top: 10px;">
+                        <button class="btn" id="btn-simpan-emp" style="flex: 1;" onclick="simpanKaryawan()">SAVE DATA</button>
+                        <button class="btn btn-outline" id="btn-batal-emp" style="display: none;" onclick="batalEditEmp()">CANCEL</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin-bottom: 25px; font-family: 'Montserrat'; font-size: 14px; letter-spacing: 1px; color:white; text-shadow:var(--neon-glow);">PAYROLL GENERATOR</h3>
+                    <div class="form-group">
+                        <label>Select Personnel</label>
+                        <select id="gaji-emp-id" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <div class="flex-row">
+                            <div style="flex: 1;">
+                                <label>Bonus (Rp)</label>
+                                <input type="number" id="gaji-bonus" class="form-control" value="0">
+                            </div>
+                            <div style="flex: 1;">
+                                <label>Deduction (Rp)</label>
+                                <input type="number" id="gaji-potong" class="form-control" value="0">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" style="width: 100%; margin-top: 10px; border-color: var(--success-green); color: var(--success-green); box-shadow: 0 0 10px rgba(0,255,136,0.3);" onclick="generateSlip()">CALCULATE PAYSLIP</button>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 30px;">
+                <h3 style="margin-bottom: 25px; font-family: 'Montserrat'; font-size: 14px; letter-spacing: 1px; color:white; text-shadow:var(--neon-glow);">PERSONNEL DATABASE</h3>
+                <input type="text" class="form-control search-bar" placeholder="Search Personnel..." onkeyup="searchTable('table-karyawan', this.value)">
+                <div class="table-responsive">
+                    <table id="table-karyawan">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Password</th>
+                                <th>Base Salary</th>
+                                <th>Shift Start</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-karyawan"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- === JAVASCRIPT & FIREBASE LOGIC === -->
+    <script>
+        // ==========================================
+        // 1. INISIALISASI FIREBASE
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyD2JluiwoqGBsYOusng3UBCnbsyWZABjxk",
+            authDomain: "technootopart-operasional.firebaseapp.com",
+            projectId: "technootopart-operasional",
+            storageBucket: "technootopart-operasional.firebasestorage.app",
+            messagingSenderId: "598511488473",
+            appId: "1:598511488473:web:ae24b1586ec6b4cae6ddc8"
+        };
+        
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        // PENGATURAN TAMBAHAN UNTUK HP
+        db.settings({
+            experimentalForceLongPolling: true,
+            useFetchStreams: false,
+            merge: true
+        });
+
+        // ==========================================
+        // 0. FITUR UJI COBA 24 JAM + REMOTE RESET FIREBASE
+        // ==========================================
+        async function checkTrialStatus() {
+            const trialDuration = 24 * 60 * 60 * 1000; // 24 jam dalam milidetik
+            
+            try {
+                const docRef = await db.collection('settings').doc('license').get();
+                if (docRef.exists) {
+                    const serverData = docRef.data();
+                    const currentServerResetVersion = serverData.resetVersion || 1;
+                    const localResetVersion = parseInt(localStorage.getItem('techno_reset_version') || '1');
+                    
+                    if (currentServerResetVersion > localResetVersion) {
+                        localStorage.removeItem('techno_trial_start');
+                        localStorage.setItem('techno_reset_version', currentServerResetVersion);
+                    }
+                }
+            } catch (e) {
+                console.log("Mode offline, menggunakan timer lokal.");
+            }
+
+            let trialStart = localStorage.getItem('techno_trial_start');
+
+            if (!trialStart) {
+                trialStart = Date.now();
+                localStorage.setItem('techno_trial_start', trialStart);
+            }
+
+            const elapsed = Date.now() - parseInt(trialStart);
+
+            if (elapsed >= trialDuration) {
+                document.getElementById('trial-lock-screen').style.display = 'flex';
+                document.querySelector('.sidebar').style.display = 'none';
+                document.querySelector('.main-content').style.display = 'none';
+                document.querySelector('.mobile-header').style.display = 'none';
+            }
+        }
+        
+        checkTrialStatus();
+        setInterval(checkTrialStatus, 60000); // Cek setiap 1 menit
+
+        // Variabel Global
+        let videoStream = null;
+        let currentUser = null; 
+        let currentCompany = 'techno';
+
+        let unsubProduk = null;
+        let unsubKaryawan = null;
+        let unsubTransaksi = null;
+        let unsubAbsensi = null;
+
+        // ==========================================
+        // 2. LOGIKA SWITCH PERUSAHAAN (MULTI-TENANT)
+        // ==========================================
+        function switchCompany(companyCode) {
+            currentCompany = companyCode;
+
+            if(companyCode === 'techno') {
+                document.documentElement.style.setProperty('--flame-red', '#E60000');
+                document.documentElement.style.setProperty('--flame-orange', '#FF3300');
+                document.documentElement.style.setProperty('--neon-glow', '0 0 10px rgba(230, 0, 0, 0.6), 0 0 20px rgba(230, 0, 0, 0.4)');
+                document.documentElement.style.setProperty('--neon-glow-strong', '0 0 15px rgba(255, 51, 0, 0.8), 0 0 30px rgba(230, 0, 0, 0.6), 0 0 45px rgba(230, 0, 0, 0.4)');
+            } else if (companyCode === 'markas') {
+                document.documentElement.style.setProperty('--flame-red', '#C60000'); 
+                document.documentElement.style.setProperty('--flame-orange', '#E60000');
+                document.documentElement.style.setProperty('--neon-glow', '0 0 10px rgba(198, 0, 0, 0.6), 0 0 20px rgba(198, 0, 0, 0.4)');
+                document.documentElement.style.setProperty('--neon-glow-strong', '0 0 15px rgba(230, 0, 0, 0.8), 0 0 30px rgba(230, 0, 0, 0.6), 0 0 45px rgba(230, 0, 0, 0.4)');
+            }
+
+            if(currentUser) logout();
+            loadDataListeners();
+        }
+
+        function loadDataListeners() {
+            if(unsubProduk) unsubProduk();
+            if(unsubKaryawan) unsubKaryawan();
+            if(unsubTransaksi) unsubTransaksi();
+            if(unsubAbsensi) unsubAbsensi();
+
+            document.getElementById('tbody-stok').innerHTML = '';
+            document.getElementById('tbody-opname').innerHTML = '';
+            document.getElementById('tbody-karyawan').innerHTML = '';
+            document.getElementById('gaji-emp-id').innerHTML = '<option value="">-- Select Personnel --</option>';
+            document.getElementById('tbody-in').innerHTML = '';
+            document.getElementById('tbody-out').innerHTML = '';
+            document.getElementById('tbody-absensi').innerHTML = '';
+
+            // Load Data Produk
+            unsubProduk = db.collection(`${currentCompany}_produk`).onSnapshot(snapshot => {
+                let htmlStok = ''; let htmlOpname = '';
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const isMenipis = data.qty <= 5;
+                    const statusBadge = isMenipis ? `<span class="badge-warning">CRITICAL</span>` : `<span style="color:var(--success-green); font-weight:700; font-size:12px; text-shadow:0 0 5px rgba(0,255,136,0.5);">OK</span>`;
+                    const colorQty = isMenipis ? `style="color: var(--flame-red); font-weight:bold; text-shadow: var(--neon-glow);"` : '';
+
+                    htmlStok += `
+                        <tr>
+                            <td style="font-family: 'Montserrat', sans-serif; font-weight:700;">${data.kode}</td>
+                            <td>${data.nama}</td>
+                            <td>Rp ${parseInt(data.harga).toLocaleString('id-ID')}</td>
+                            <td ${colorQty}>${data.qty}</td>
+                            <td>${statusBadge}</td>
+                            <td><button class="btn btn-sm btn-danger" onclick="hapusDokumen('${currentCompany}_produk', '${doc.id}')">DEL</button></td>
+                        </tr>
+                    `;
+                    htmlOpname += `
+                        <tr>
+                            <td style="font-family: 'Montserrat', sans-serif; font-weight:700;">${data.kode}</td>
+                            <td>${data.nama}</td>
+                            <td class="sistem-val" style="font-weight:600;">${data.qty}</td>
+                            <td><input type="number" class="form-control fisik-val" value="${data.qty}" style="width: 80px; padding: 10px; text-align:center;" oninput="hitungSelisihOpname(this)"></td>
+                            <td class="selisih-val" style="color: var(--success-green); font-weight: 600;">0</td>
+                            <td><button class="btn btn-sm btn-outline" style="border-color:var(--text-light); color:var(--text-light);" onclick="simpanOpname('${doc.id}', this)">SYNC</button></td>
+                        </tr>
+                    `;
+                });
+                document.getElementById('tbody-stok').innerHTML = htmlStok;
+                document.getElementById('tbody-opname').innerHTML = htmlOpname;
+            });
+
+            // Load Data Karyawan
+            unsubKaryawan = db.collection(`${currentCompany}_karyawan`).onSnapshot(snapshot => {
+                let htmlKar = ''; let htmlSelect = '<option value="">-- Select Personnel --</option>';
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    htmlKar += `
+                        <tr>
+                            <td style="font-family: 'Montserrat', sans-serif; font-weight:700;">${data.id_emp}</td>
+                            <td>${data.nama}</td>
+                            <td style="filter: blur(4px); transition: 0.3s; cursor:pointer;" onmouseover="this.style.filter='none'" onmouseout="this.style.filter='blur(4px)'">${data.password}</td>
+                            <td>Rp ${parseInt(data.gaji).toLocaleString('id-ID')}</td>
+                            <td>${data.jam_masuk}</td>
+                            <td>
+                                <button class="btn btn-sm btn-edit" onclick="editKaryawan('${doc.id}', '${data.id_emp}', '${data.nama}', '${data.password}', ${data.gaji}, '${data.jam_masuk}')">EDIT</button>
+                                <button class="btn btn-sm btn-danger" onclick="hapusDokumen('${currentCompany}_karyawan', '${doc.id}')">DEL</button>
+                            </td>
+                        </tr>
+                    `;
+                    htmlSelect += `<option value="${data.id_emp}" data-gaji="${data.gaji}">${data.id_emp} - ${data.nama}</option>`;
+                });
+                document.getElementById('tbody-karyawan').innerHTML = htmlKar;
+                document.getElementById('gaji-emp-id').innerHTML = htmlSelect;
+            });
+
+            // Load Data Transaksi
+            unsubTransaksi = db.collection(`${currentCompany}_transaksi`).orderBy('timestamp', 'desc').onSnapshot(snapshot => {
+                let htmlIn = ''; let htmlOut = '';
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const row = `
+                        <tr>
+                            <td style="color:var(--text-muted); font-size:12px;">${data.waktu}</td>
+                            <td style="font-family: 'Montserrat', sans-serif; font-weight:700;">${data.kode}</td>
+                            <td>Rp ${parseInt(data.harga).toLocaleString('id-ID')}</td>
+                            <td style="font-size:15px; font-weight:600;">${data.qty}</td>
+                        </tr>
+                    `;
+                    if(data.jenis === 'IN') htmlIn += row; else htmlOut += row;
+                });
+                document.getElementById('tbody-in').innerHTML = htmlIn;
+                document.getElementById('tbody-out').innerHTML = htmlOut;
+            });
+
+            // Load Data Absensi
+            unsubAbsensi = db.collection(`${currentCompany}_absensi`).orderBy('timestamp', 'desc').onSnapshot(snapshot => {
+                let htmlAbsen = '';
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const mapsUrl = `https://www.google.com/maps?q=${data.lokasi}`;
+                    htmlAbsen += `
+                        <tr>
+                            <td style="color:var(--text-muted); font-size:12px;">${data.waktu}</td>
+                            <td style="font-family: 'Montserrat', sans-serif; font-weight:700;">${data.id_emp}</td>
+                            <td style="font-weight:500;">${data.nama}</td>
+                            <td>
+                                <a href="${mapsUrl}" target="_blank" class="maps-link">📍 Maps</a>
+                            </td>
+                            <td><img src="${data.fotoBase64 || ''}" onclick="window.open().document.write('<img src=\\''+this.src+'\\' style=\\'max-width:100%;\\'>')" style="cursor:pointer;" title="Enlarge"></td>
+                            <td><button class="btn btn-sm btn-danger" onclick="hapusDokumen('${currentCompany}_absensi', '${doc.id}')">DEL</button></td>
+                        </tr>
+                    `;
+                });
+                document.getElementById('tbody-absensi').innerHTML = htmlAbsen;
+            });
+        }
+
+        loadDataListeners();
+
+        // ==========================================
+        // 3. NAVIGASI MENU, HAMBURGER & JAM DIGITAL
+        // ==========================================
+        function toggleSidebar() {
+            document.querySelector('.sidebar').classList.toggle('open');
+            document.querySelector('.sidebar-overlay').classList.toggle('active');
+        }
+
+        function showSection(sectionId, element) {
+            document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            element.classList.add('active');
+            
+            if(window.innerWidth <= 768) {
+                document.querySelector('.sidebar').classList.remove('open');
+                document.querySelector('.sidebar-overlay').classList.remove('active');
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
+            const clockEl = document.getElementById('clock');
+            if(clockEl) clockEl.textContent = timeString;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function searchTable(tableId, query) {
+            const tr = document.getElementById(tableId).getElementsByTagName("tr");
+            const filter = query.toLowerCase();
+            for (let i = 1; i < tr.length; i++) {
+                tr[i].style.display = tr[i].textContent.toLowerCase().includes(filter) ? "" : "none";
+            }
+        }
+
+        function eksporExcel(tableId, filename) {
+            let table = document.getElementById(tableId);
+            let workbook = XLSX.utils.table_to_book(table, {sheet: "Sheet1"});
+            XLSX.writeFile(workbook, `${filename}_${currentCompany.toUpperCase()}.xlsx`);
+        }
+
+        // ==========================================
+        // 4. FITUR ABSENSI
+        // ==========================================
+        async function prosesLogin() {
+            const id = document.getElementById('login-id').value;
+            const pass = document.getElementById('login-pass').value;
+            const btn = document.getElementById('btn-login');
+
+            if(!id || !pass) return alert("System Error: Inputs cannot be empty.");
+            
+            btn.innerText = "AUTHENTICATING...";
+            
+            try {
+                const snapshot = await db.collection(`${currentCompany}_karyawan`).where('id_emp', '==', id).where('password', '==', pass).get();
+                
+                if(snapshot.empty) {
+                    alert(`Access Denied: ID tidak terdaftar di ${currentCompany.toUpperCase()} atau Password Salah.`);
+                    btn.innerText = "INITIALIZE LOGIN";
+                    return;
+                }
+
+                currentUser = snapshot.docs[0].data();
+                document.getElementById('welcome-msg').innerText = `ACCESS GRANTED, ${currentUser.nama.toUpperCase()}`;
+                
+                document.getElementById('login-view').style.display = 'none';
+                document.getElementById('attendance-view').style.display = 'block';
+                
+                mulaiKamera();
+                dapatkanLokasiGPS();
+                btn.innerText = "INITIALIZE LOGIN";
+            } catch(e) {
+                console.error(e);
+                alert("Connection Error. Check Database Rules or Internet Connection.");
+                btn.innerText = "INITIALIZE LOGIN";
+            }
+        }
+
+        async function ubahPassword() {
+            if (!currentUser) return alert("System Error: No active session.");
+
+            const passLama = prompt("Verify Identity (Masukkan Sandi Lama):");
+            if(passLama === null) return; 
+            
+            if(passLama !== currentUser.password) {
+                return alert("Access Denied: Password lama tidak sesuai dengan database.");
+            }
+
+            const passBaru = prompt("Set New Security Key (Masukkan Sandi Baru):");
+            if(!passBaru) return;
+
+            try {
+                const snapshot = await db.collection(`${currentCompany}_karyawan`).where('id_emp', '==', currentUser.id_emp).get();
+                if(snapshot.empty) return alert("Error: Data user tidak ditemukan.");
+
+                const docId = snapshot.docs[0].id;
+                await db.collection(`${currentCompany}_karyawan`).doc(docId).update({ password: passBaru });
+                
+                currentUser.password = passBaru;
+                document.getElementById('login-pass').value = passBaru; 
+                
+                alert("Security Key updated successfully.");
+            } catch (e) {
+                console.error(e);
+                alert("Update failed. Connection Error.");
+            }
+        }
+
+        function mulaiKamera() {
+            const video = document.getElementById('camera-stream');
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+                .then(stream => { videoStream = stream; video.srcObject = stream; })
+                .catch(err => alert("Camera Access Denied: " + err));
+        }
+
+        function dapatkanLokasiGPS() {
+            const gpsInput = document.getElementById('gps-status');
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => { 
+                        gpsInput.value = `${pos.coords.latitude}, ${pos.coords.longitude}`; 
+                        gpsInput.style.color = "var(--success-green)";
+                    },
+                    err => { 
+                        gpsInput.value = "GPS Signal Lost."; 
+                    },
+                    { enableHighAccuracy: true }
+                );
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            if (videoStream) videoStream.getTracks().forEach(track => track.stop());
+            document.getElementById('login-id').value = '';
+            document.getElementById('login-pass').value = '';
+            document.getElementById('attendance-view').style.display = 'none';
+            document.getElementById('login-view').style.display = 'block';
+            document.getElementById('camera-stream').style.display = 'block';
+            document.getElementById('photo-result').style.display = 'none';
+            document.getElementById('status-message').style.display = 'none';
+            document.getElementById('action-buttons').innerHTML = `
+                <button class="btn" id="btn-absen" style="flex: 1;" onclick="rekamAbsensi()">RECORD ENTRY</button>
+                <button class="btn btn-outline" style="flex: 1;" onclick="logout()">LOGOUT</button>
+            `;
+        }
+
+        async function rekamAbsensi() {
+            const btn = document.getElementById('btn-absen');
+            btn.innerText = "UPLOADING...";
+            btn.disabled = true;
+
+            const video = document.getElementById('camera-stream');
+            const canvas = document.getElementById('photo-canvas');
+            const photoResult = document.getElementById('photo-result');
+            
+            const MAX_WIDTH = 320;
+            const scaleSize = MAX_WIDTH / video.videoWidth;
+            canvas.width = MAX_WIDTH;
+            canvas.height = video.videoHeight * scaleSize;
+            
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.5); 
+            
+            photoResult.src = compressedBase64;
+            photoResult.style.display = 'block';
+            video.style.display = 'none';
+            if (videoStream) videoStream.getTracks().forEach(track => track.stop());
+
+            const lokasi = document.getElementById('gps-status').value;
+            const waktuCatat = new Date().toLocaleString('id-ID');
+
+            try {
+                await db.collection(`${currentCompany}_absensi`).add({
+                    waktu: waktuCatat,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    id_emp: currentUser.id_emp,
+                    nama: currentUser.nama,
+                    lokasi: lokasi,
+                    fotoBase64: compressedBase64 
+                });
+
+                const statusBox = document.getElementById('status-message');
+                statusBox.style.display = 'block';
+                statusBox.innerHTML = `SUCCESS! Entry Logged.`;
+                
+                document.getElementById('action-buttons').innerHTML = `<button class="btn btn-outline" style="width: 100%; border-color:var(--success-green); color:var(--success-green); box-shadow:0 0 10px rgba(0,255,136,0.3);" onclick="logout()">COMPLETE</button>`;
+
+            } catch(e) {
+                console.error(e);
+                alert("Upload failed. Error 'payload too large' or DB issue.");
+                btn.innerText = "RECORD ENTRY";
+                btn.disabled = false;
+            }
+        }
+
+
+        // ==========================================
+        // 5. FUNGSI CRUD KE FIRESTORE DINAMIS
+        // ==========================================
+
+        async function tambahBarang() {
+            const kode = document.getElementById('stok-kode').value;
+            const nama = document.getElementById('stok-nama').value;
+            const harga = parseInt(document.getElementById('stok-harga').value);
+            const qty = parseInt(document.getElementById('stok-qty').value);
+
+            if(!kode || !nama || isNaN(harga) || isNaN(qty)) return alert("Invalid Input Data.");
+            
+            await db.collection(`${currentCompany}_produk`).doc(kode).set({ kode, nama, harga, qty });
+            document.getElementById('stok-kode').value = '';
+            document.getElementById('stok-nama').value = '';
+            document.getElementById('stok-harga').value = '';
+            document.getElementById('stok-qty').value = '';
+        }
+
+        async function hapusDokumen(dynamicCollection, id) {
+            if(confirm(`WARNING: Deleting record from [${dynamicCollection}]. Proceed?`)) {
+                await db.collection(dynamicCollection).doc(id).delete();
+            }
+        }
+
+        function editKaryawan(docId, id_emp, nama, password, gaji, jam_masuk) {
+            document.getElementById('emp-doc-id').value = docId;
+            document.getElementById('emp-id').value = id_emp;
+            document.getElementById('emp-nama').value = nama;
+            document.getElementById('emp-pass').value = password;
+            document.getElementById('emp-gaji').value = gaji;
+            document.getElementById('emp-jam').value = jam_masuk;
+            
+            document.getElementById('btn-simpan-emp').innerText = "UPDATE DATA";
+            document.getElementById('btn-batal-emp').style.display = "block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function batalEditEmp() {
+            document.getElementById('emp-doc-id').value = '';
+            document.getElementById('emp-id').value = '';
+            document.getElementById('emp-nama').value = '';
+            document.getElementById('emp-pass').value = '';
+            document.getElementById('emp-gaji').value = '';
+            document.getElementById('emp-jam').value = '08:00';
+            
+            document.getElementById('btn-simpan-emp').innerText = "SAVE DATA";
+            document.getElementById('btn-batal-emp').style.display = "none";
+        }
+
+        async function simpanKaryawan() {
+            const docId = document.getElementById('emp-doc-id').value;
+            const nama = document.getElementById('emp-nama').value;
+            const id = document.getElementById('emp-id').value;
+            const pass = document.getElementById('emp-pass').value;
+            const gaji = parseInt(document.getElementById('emp-gaji').value);
+            const jam = document.getElementById('emp-jam').value;
+
+            if(!nama || !id || !pass || isNaN(gaji)) return alert("Incomplete Personnel Data.");
+            
+            const payload = { nama, id_emp: id, password: pass, gaji, jam_masuk: jam };
+
+            if(docId) {
+                await db.collection(`${currentCompany}_karyawan`).doc(docId).update(payload);
+            } else {
+                await db.collection(`${currentCompany}_karyawan`).add(payload);
+            }
+            batalEditEmp(); 
+        }
+
+        async function tambahTransaksi() {
+            const jenis = document.getElementById('trans-jenis').value;
+            const kode = document.getElementById('trans-kode').value;
+            const qty = parseInt(document.getElementById('trans-qty').value);
+            const harga = parseInt(document.getElementById('trans-harga').value);
+
+            if(!kode || isNaN(qty) || isNaN(harga)) return alert("Incomplete Transaction Data.");
+
+            const produkRef = db.collection(`${currentCompany}_produk`).doc(kode);
+            const doc = await produkRef.get();
+            
+            if(!doc.exists) return alert("System Error: Item Code not found.");
+            
+            let stokSkrg = doc.data().qty;
+            let stokBaru = jenis === 'IN' ? stokSkrg + qty : stokSkrg - qty;
+
+            if(stokBaru < 0) return alert("System Warning: Insufficient Stock.");
+
+            const batch = db.batch();
+            const transRef = db.collection(`${currentCompany}_transaksi`).doc();
+            
+            batch.set(transRef, {
+                jenis, kode, qty, harga, 
+                waktu: new Date().toLocaleString('id-ID'),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            batch.update(produkRef, { qty: stokBaru });
+            
+            await batch.commit();
+        }
+
+        function hitungSelisihOpname(inputElement) {
+            const row = inputElement.closest('tr');
+            const sistem = parseInt(row.querySelector('.sistem-val').innerText);
+            const fisik = parseInt(inputElement.value) || 0;
+            const selisih = fisik - sistem;
+            
+            const selisihEl = row.querySelector('.selisih-val');
+            selisihEl.innerText = selisih > 0 ? "+" + selisih : selisih;
+            
+            if (selisih === 0) selisihEl.style.color = 'var(--success-green)';
+            else if (selisih < 0) selisihEl.style.color = 'var(--flame-red)';
+            else selisihEl.style.color = 'var(--warning-yellow)';
+        }
+
+        async function simpanOpname(docId, btnElement) {
+            const row = btnElement.closest('tr');
+            const fisik = parseInt(row.querySelector('.fisik-val').value) || 0;
+            if(confirm(`Confirm System Sync: Overwrite existing stock with [${fisik}]?`)) {
+                await db.collection(`${currentCompany}_produk`).doc(docId).update({ qty: fisik });
+            }
+        }
+
+        function generateSlip() {
+            const select = document.getElementById('gaji-emp-id');
+            const empId = select.value;
+            if(!empId) return alert("System Error: No Personnel Selected.");
+
+            const gajiPokok = parseInt(select.options[select.selectedIndex].getAttribute('data-gaji'));
+            const bonus = parseInt(document.getElementById('gaji-bonus').value) || 0;
+            const potong = parseInt(document.getElementById('gaji-potong').value) || 0;
+            const total = (gajiPokok + bonus) - potong;
+
+            const rincian = `
+                PAYROLL REPORT: ${empId} (${currentCompany.toUpperCase()})
+                ==========================
+                Base Salary : Rp ${gajiPokok.toLocaleString('id-ID')}
+                Bonus       : Rp ${bonus.toLocaleString('id-ID')}
+                Deduction   : Rp ${potong.toLocaleString('id-ID')}
+                ==========================
+                NET PAYABLE : Rp ${total.toLocaleString('id-ID')}
+            `;
+            alert(rincian);
+        }
+        
+        // PWA SERVICE WORKER REGISTRATION
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').then(registration => {
+                    console.log('ServiceWorker registration successful');
+                }).catch(err => {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
